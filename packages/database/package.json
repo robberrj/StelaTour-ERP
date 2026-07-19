@@ -1,0 +1,29 @@
+{
+  "name": "@stelatour/database",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev --name init",
+    "prisma:push": "prisma db push",
+    "prisma:studio": "prisma studio",
+    "seed": "ts-node --transpile-only seed.ts"
+  },
+  "prisma": {
+    "seed": "ts-node --transpile-only seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.16.0",
+    "bcrypt": "^5.1.1"
+  },
+  "devDependencies": {
+    "prisma": "^5.16.0",
+    "typescript": "^5.4.5",
+    "ts-node": "^10.9.2",
+    "@types/node": "^20.11.0",
+    "@types/bcrypt": "^5.0.2"
+  }
+}

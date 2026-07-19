@@ -1,0 +1,41 @@
+{
+  "name": "@stelatour/api",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "nodemon --exec ts-node -r tsconfig-paths/register --transpile-only src/server.ts",
+    "build": "tsc",
+    "start": "node -r tsconfig-paths/register dist/src/server.js"
+  },
+  "dependencies": {
+    "@stelatour/auth": "0.1.0",
+    "@stelatour/database": "0.1.0",
+    "@stelatour/shared": "0.1.0",
+    "@stelatour/pdf": "0.1.0",
+    "express": "^4.19.2",
+    "cors": "^2.8.5",
+    "helmet": "^7.1.0",
+    "morgan": "^1.10.0",
+    "dotenv": "^16.4.5",
+    "jsonwebtoken": "^9.0.2",
+    "bcrypt": "^5.1.1",
+    "zod": "^3.23.8",
+    "dayjs": "^1.11.11",
+    "uuid": "^10.0.0",
+    "exceljs": "^4.4.0"
+  },
+  "devDependencies": {
+    "tsconfig-paths": "^4.2.0",
+    "typescript": "^5.4.5",
+    "ts-node": "^10.9.2",
+    "nodemon": "^3.1.0",
+    "@types/express": "^4.17.21",
+    "@types/cors": "^2.8.17",
+    "@types/morgan": "^1.9.9",
+    "@types/bcrypt": "^5.0.2",
+    "@types/jsonwebtoken": "^9.0.6",
+    "@types/uuid": "^10.0.0",
+    "@types/node": "^20.11.0"
+  }
+}

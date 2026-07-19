@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "baseUrl": ".",
+    "paths": {
+      "@stelatour/auth": ["../../packages/auth/src"],
+      "@stelatour/database": ["../../packages/database/src"],
+      "@stelatour/shared": ["../../packages/shared/src"],
+      "@stelatour/pdf": ["../../packages/pdf/src"]
+    }
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}

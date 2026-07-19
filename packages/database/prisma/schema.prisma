@@ -1,0 +1,1085 @@
+// =============================================================================
+// StelaTour ERP - Prisma Schema (v0.1)
+// ~45+ tables for a travel agency ERP
+// =============================================================================
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// =============================================================================
+// CORE / AUTH / MULTI-TENANT
+// =============================================================================
+
+model Company {
+  id        String   @id @default(uuid())
+  name      String
+  cnpj      String   @unique
+  email     String?
+  phone     String?
+  address   String?
+  city      String?
+  state     String?
+  zipCode   String?
+  logo      String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+
+  users                 User[]
+  roles                 Role[]
+  permissions           Permission[]
+  clients               Client[]
+  leads                 Lead[]
+  suppliers             Supplier[]
+  products              Product[]
+  sales                 Sale[]
+  reservations          Reservation[]
+  quotes                Quote[]
+  contracts             Contract[]
+  payments              Payment[]
+  installments          Installment[]
+  accountsPayable       AccountPayable[]
+  accountsReceivable    AccountReceivable[]
+  cashRegisters         CashRegister[]
+  cashMovements         CashMovement[]
+  bankAccounts          BankAccount[]
+  cardTransactions      CardTransaction[]
+  pixTransactions       PixTransaction[]
+  commissions           Commission[]
+  commissionRules       CommissionRule[]
+  goals                 Goal[]
+  goalPeriods           GoalPeriod[]
+  rankings              Ranking[]
+  notifications         Notification[]
+  auditLogs             AuditLog[]
+  sessions              Session[]
+  systemConfigs         SystemConfig[]
+  backups               Backup[]
+  reports               Report[]
+  pipelines             Pipeline[]
+  tasks                 Task[]
+  followUps             FollowUp[]
+  interactions          Interaction[]
+  clientDocuments       ClientDocument[]
+  productCategories     ProductCategory[]
+  supplierCategories    SupplierCategory[]
+}
+
+model User {
+  id           String   @id @default(uuid())
+  companyId    String
+  name         String
+  email        String
+  username     String
+  password     String
+  phone        String?
+  avatar       String?
+  isActive     Boolean  @default(true)
+  rememberToken String?
+  lastLoginAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  deletedAt    DateTime?
+
+  company      Company  @relation(fields: [companyId], references: [id])
+  roles        UserRole[]
+  directPermissions UserPermission[]
+  sessions     Session[]
+  auditLogs    AuditLog[]
+  sales        Sale[]           @relation("SalesUser")
+  reservations Reservation[]
+  quotes       Quote[]
+  commissions  Commission[]
+  goals        Goal[]
+  notifications Notification[]
+  notificationPreferences NotificationPreference[]
+
+  @@unique([companyId, email])
+  @@unique([companyId, username])
+  @@index([companyId])
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  companyId   String
+  name        String
+  description String?
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@unique([companyId, name])
+  @@index([companyId])
+}
+
+model Permission {
+  id          String   @id @default(uuid())
+  companyId   String
+  module      String
+  action      String   // view, create, edit, delete
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  roles       RolePermission[]
+  users       UserPermission[]
+
+  @@unique([companyId, module, action])
+  @@index([companyId])
+}
+
+model RolePermission {
+  id           String   @id @default(uuid())
+  roleId       String
+  permissionId String
+  createdAt    DateTime @default(now())
+
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+}
+
+model UserRole {
+  id        String   @id @default(uuid())
+  userId    String
+  roleId    String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+}
+
+model UserPermission {
+  id           String   @id @default(uuid())
+  userId       String
+  permissionId String
+  granted      Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, permissionId])
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  companyId String
+  token     String   @unique
+  ip        String?
+  userAgent String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@index([userId])
+  @@index([companyId])
+  @@index([token])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  companyId  String
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String   // CREATE, UPDATE, DELETE, LOGIN, LOGOUT, VIEW, EXPORT
+  entity     String   // e.g., "Sale", "Client"
+  entityId   String?
+  oldValue   String?  // JSON
+  newValue   String?  // JSON
+  ip         String?
+  details    String?
+  createdAt  DateTime @default(now())
+
+  company    Company  @relation(fields: [companyId], references: [id])
+
+  @@index([companyId])
+  @@index([userId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+// =============================================================================
+// CRM / CLIENTS / LEADS
+// =============================================================================
+
+model Client {
+  id            String   @id @default(uuid())
+  companyId     String
+  name          String
+  email         String?
+  phone         String?
+  mobile        String?
+  cpf           String?
+  rg            String?
+  birthDate     DateTime?
+  gender        String?
+  maritalStatus String?
+  nationality   String?
+  profession    String?
+  address       String?
+  number        String?
+  complement    String?
+  neighborhood  String?
+  city          String?
+  state         String?
+  zipCode       String?
+  notes         String?
+  isLead        Boolean  @default(false)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  deletedAt     DateTime?
+
+  company       Company  @relation(fields: [companyId], references: [id])
+  documents     ClientDocument[]
+  interactions  Interaction[]
+  sales         Sale[]
+  reservations  Reservation[]
+  quotes        Quote[]
+  contracts     Contract[]
+  accountsReceivable AccountReceivable[]
+
+  @@index([companyId])
+  @@index([email])
+  @@index([cpf])
+}
+
+model Lead {
+  id          String   @id @default(uuid())
+  companyId   String
+  name        String
+  email       String?
+  phone       String?
+  source      String?
+  status      String   @default("new") // new, contacted, qualified, converted, lost
+  notes       String?
+  assignedTo  String?
+  convertedAt DateTime?
+  convertedTo String?  // clientId
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  pipelineStageId String?
+  pipeline    PipelineStage? @relation(fields: [pipelineStageId], references: [id])
+  interactions Interaction[]
+  tasks       Task[]
+  followUps   FollowUp[]
+
+  @@index([companyId])
+  @@index([status])
+}
+
+model ClientDocument {
+  id        String   @id @default(uuid())
+  companyId String
+  clientId  String
+  type      String   // passport, voucher, contract, receipt, other
+  name      String
+  filePath  String
+  fileSize  Int?
+  mimeType  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company   Company  @relation(fields: [companyId], references: [id])
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+}
+
+model Interaction {
+  id        String   @id @default(uuid())
+  companyId String
+  clientId  String?
+  leadId    String?
+  type      String   // call, email, whatsapp, meeting, note
+  subject   String?
+  content   String?
+  userId    String?
+  createdAt DateTime @default(now())
+
+  company   Company  @relation(fields: [companyId], references: [id])
+  client    Client?  @relation(fields: [clientId], references: [id])
+  lead      Lead?    @relation(fields: [leadId], references: [id])
+
+  @@index([companyId])
+  @@index([clientId])
+  @@index([leadId])
+}
+
+model Task {
+  id          String   @id @default(uuid())
+  companyId   String
+  title       String
+  description String?
+  status      String   @default("pending") // pending, in_progress, done, cancelled
+  priority    String   @default("medium") // low, medium, high
+  dueDate     DateTime?
+  assignedTo  String?
+  leadId      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  lead        Lead?    @relation(fields: [leadId], references: [id])
+
+  @@index([companyId])
+  @@index([assignedTo])
+  @@index([status])
+}
+
+model FollowUp {
+  id          String   @id @default(uuid())
+  companyId   String
+  leadId      String?
+  title       String
+  description String?
+  scheduledAt DateTime
+  status      String   @default("scheduled") // scheduled, done, cancelled
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  lead        Lead?    @relation(fields: [leadId], references: [id])
+
+  @@index([companyId])
+  @@index([leadId])
+}
+
+model Pipeline {
+  id        String   @id @default(uuid())
+  companyId String
+  name      String
+  description String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company   Company  @relation(fields: [companyId], references: [id])
+  stages    PipelineStage[]
+
+  @@index([companyId])
+}
+
+model PipelineStage {
+  id         String   @id @default(uuid())
+  pipelineId String
+  name       String
+  order      Int
+  color      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  pipeline   Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  leads      Lead[]
+
+  @@index([pipelineId])
+}
+
+// =============================================================================
+// SALES / RESERVATIONS / CONTRACTS / PAYMENTS
+// =============================================================================
+
+model Sale {
+  id              String   @id @default(uuid())
+  companyId       String
+  number          String   @unique
+  clientId        String
+  userId          String   // salesperson
+  status          String   @default("draft") // draft, confirmed, paid, cancelled, refunded
+  subtotal        Float    @default(0)
+  discount        Float    @default(0)
+  tax             Float    @default(0)
+  total           Float    @default(0)
+  paidAmount      Float    @default(0)
+  paymentMethod   String?
+  paymentTerms    String?
+  notes           String?
+  saleDate        DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  deletedAt       DateTime?
+
+  company         Company  @relation(fields: [companyId], references: [id])
+  client          Client   @relation(fields: [clientId], references: [id])
+  user            User     @relation("SalesUser", fields: [userId], references: [id])
+  items           SaleItem[]
+  payments        Payment[]
+  installments    Installment[]
+  reservations    Reservation[]
+  contracts       Contract[]
+
+  @@index([companyId])
+  @@index([clientId])
+  @@index([userId])
+  @@index([status])
+  @@index([saleDate])
+}
+
+model SaleItem {
+  id          String   @id @default(uuid())
+  saleId      String
+  productId   String?
+  description String
+  quantity    Float    @default(1)
+  unitPrice   Float
+  discount    Float    @default(0)
+  total       Float
+  createdAt   DateTime @default(now())
+
+  sale        Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@index([saleId])
+}
+
+model Reservation {
+  id              String   @id @default(uuid())
+  companyId       String
+  number          String   @unique
+  saleId          String?
+  clientId        String
+  userId          String?
+  type            String   // flight, hotel, cruise, car, tour, insurance, package
+  status          String   @default("pending") // pending, confirmed, cancelled, completed
+  supplierId      String?
+  departureDate   DateTime?
+  returnDate      DateTime?
+  destination     String?
+  origin          String?
+  paxCount        Int      @default(1)
+  totalValue      Float    @default(0)
+  costValue       Float    @default(0)
+  notes           String?
+  confirmationCode String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  deletedAt       DateTime?
+
+  company         Company  @relation(fields: [companyId], references: [id])
+  client          Client   @relation(fields: [clientId], references: [id])
+  sale            Sale?    @relation(fields: [saleId], references: [id])
+  user            User?    @relation(fields: [userId], references: [id])
+
+  @@index([companyId])
+  @@index([clientId])
+  @@index([saleId])
+  @@index([status])
+  @@index([departureDate])
+}
+
+model Quote {
+  id          String   @id @default(uuid())
+  companyId   String
+  number      String   @unique
+  clientId    String
+  userId      String?
+  status      String   @default("draft") // draft, sent, accepted, rejected, expired
+  title       String?
+  description String?
+  subtotal    Float    @default(0)
+  discount    Float    @default(0)
+  total       Float    @default(0)
+  validUntil  DateTime?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  client      Client   @relation(fields: [clientId], references: [id])
+  user        User?    @relation(fields: [userId], references: [id])
+
+  @@index([companyId])
+  @@index([clientId])
+  @@index([status])
+}
+
+model Contract {
+  id          String   @id @default(uuid())
+  companyId   String
+  number      String   @unique
+  saleId      String?
+  clientId    String
+  title       String
+  content     String
+  status      String   @default("draft") // draft, signed, cancelled
+  signedAt    DateTime?
+  signedBy    String?
+  filePath    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  sale        Sale?    @relation(fields: [saleId], references: [id])
+  client      Client   @relation(fields: [clientId], references: [id])
+
+  @@index([companyId])
+  @@index([saleId])
+  @@index([clientId])
+}
+
+model Payment {
+  id          String   @id @default(uuid())
+  companyId   String
+  saleId      String?
+  amount      Float
+  method      String   // cash, pix, credit_card, debit_card, bank_transfer, check
+  status      String   @default("pending") // pending, completed, cancelled, refunded
+  reference   String?
+  paidAt      DateTime?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  sale        Sale?    @relation(fields: [saleId], references: [id])
+
+  @@index([companyId])
+  @@index([saleId])
+  @@index([status])
+}
+
+model Installment {
+  id          String   @id @default(uuid())
+  companyId   String
+  saleId      String?
+  number      Int
+  amount      Float
+  dueDate     DateTime
+  paidAt      DateTime?
+  status      String   @default("pending") // pending, paid, overdue, cancelled
+  method      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  sale        Sale?    @relation(fields: [saleId], references: [id])
+
+  @@index([companyId])
+  @@index([saleId])
+  @@index([dueDate])
+  @@index([status])
+}
+
+// =============================================================================
+// PRODUCTS / SUPPLIERS
+// =============================================================================
+
+model Product {
+  id          String   @id @default(uuid())
+  companyId   String
+  categoryId  String?
+  name        String
+  code        String?
+  description String?
+  type        String   // flight, hotel, cruise, tour, insurance, car, package, other
+  price       Float    @default(0)
+  cost        Float    @default(0)
+  supplierId  String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  category    ProductCategory? @relation(fields: [categoryId], references: [id])
+
+  @@index([companyId])
+  @@index([categoryId])
+}
+
+model ProductCategory {
+  id        String   @id @default(uuid())
+  companyId String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company   Company  @relation(fields: [companyId], references: [id])
+  products  Product[]
+
+  @@unique([companyId, name])
+}
+
+model Supplier {
+  id          String   @id @default(uuid())
+  companyId   String
+  categoryId  String?
+  name        String
+  cnpj        String?
+  email       String?
+  phone       String?
+  contact     String?
+  address     String?
+  city        String?
+  state       String?
+  type        String   // airline, hotel, cruise, insurance, car_rental, tour, receptive, consolidator
+  notes       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  category    SupplierCategory? @relation(fields: [categoryId], references: [id])
+
+  @@index([companyId])
+  @@index([type])
+}
+
+model SupplierCategory {
+  id        String   @id @default(uuid())
+  companyId String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company   Company  @relation(fields: [companyId], references: [id])
+  suppliers Supplier[]
+
+  @@unique([companyId, name])
+}
+
+// Specialized supplier tables (extend Supplier with specific fields)
+
+model Airline {
+  id          String   @id @default(uuid())
+  supplierId  String   @unique
+  iataCode    String?
+  icaoCode    String?
+  website     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Hotel {
+  id          String   @id @default(uuid())
+  supplierId  String   @unique
+  stars       Int?
+  location    String?
+  website     String?
+  checkInTime String?
+  checkOutTime String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Cruise {
+  id          String   @id @default(uuid())
+  supplierId  String   @unique
+  shipName    String?
+  route       String?
+  website     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Insurance {
+  id          String   @id @default(uuid())
+  supplierId  String   @unique
+  coverageType String?
+  website     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model CarRental {
+  id          String   @id @default(uuid())
+  supplierId  String   @unique
+  location    String?
+  website     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Tour {
+  id          String   @id @default(uuid())
+  supplierId  String   @unique
+  destination String?
+  duration    String?
+  website     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Receptive {
+  id          String   @id @default(uuid())
+  supplierId  String   @unique
+  location    String?
+  website     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Consolidator {
+  id          String   @id @default(uuid())
+  supplierId  String   @unique
+  website     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// =============================================================================
+// FINANCIAL
+// =============================================================================
+
+model AccountPayable {
+  id          String   @id @default(uuid())
+  companyId   String
+  description String
+  amount      Float
+  dueDate     DateTime
+  paidAt      DateTime?
+  paidAmount  Float?
+  status      String   @default("pending") // pending, paid, overdue, cancelled
+  category    String?
+  supplierId  String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+
+  @@index([companyId])
+  @@index([dueDate])
+  @@index([status])
+}
+
+model AccountReceivable {
+  id          String   @id @default(uuid())
+  companyId   String
+  description String
+  amount      Float
+  dueDate     DateTime
+  receivedAt  DateTime?
+  receivedAmount Float?
+  status      String   @default("pending") // pending, received, overdue, cancelled
+  category    String?
+  clientId    String?
+  saleId      String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  client      Client?  @relation(fields: [clientId], references: [id])
+
+  @@index([companyId])
+  @@index([clientId])
+  @@index([dueDate])
+  @@index([status])
+}
+
+model CashRegister {
+  id          String   @id @default(uuid())
+  companyId   String
+  name        String
+  type        String   // cash, bank, card, pix
+  balance     Float    @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  movements   CashMovement[]
+
+  @@index([companyId])
+}
+
+model CashMovement {
+  id            String   @id @default(uuid())
+  companyId     String
+  cashRegisterId String
+  type          String   // in, out
+  amount        Float
+  description   String?
+  category      String?
+  reference     String?
+  movementDate  DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  company       Company  @relation(fields: [companyId], references: [id])
+  cashRegister  CashRegister @relation(fields: [cashRegisterId], references: [id])
+
+  @@index([companyId])
+  @@index([cashRegisterId])
+  @@index([movementDate])
+}
+
+model BankAccount {
+  id          String   @id @default(uuid())
+  companyId   String
+  bank        String
+  agency      String?
+  account     String?
+  type        String   // checking, savings
+  balance     Float    @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+
+  @@index([companyId])
+}
+
+model CardTransaction {
+  id          String   @id @default(uuid())
+  companyId   String
+  cardBrand   String   // visa, mastercard, amex, elo, etc
+  amount      Float
+  installments Int     @default(1)
+  nsu         String?
+  authorizationCode String?
+  status      String   @default("pending") // pending, approved, cancelled
+  transactionDate DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+
+  @@index([companyId])
+  @@index([transactionDate])
+}
+
+model PixTransaction {
+  id          String   @id @default(uuid())
+  companyId   String
+  amount      Float
+  key         String?
+  keyType     String?  // cpf, cnpj, email, phone, random
+  txId        String?  @unique
+  status      String   @default("pending") // pending, completed, failed, refunded
+  payerName   String?
+  payerCpf    String?
+  paidAt      DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+
+  @@index([companyId])
+  @@index([txId])
+}
+
+// =============================================================================
+// COMMISSIONS / GOALS / RANKING
+// =============================================================================
+
+model Commission {
+  id          String   @id @default(uuid())
+  companyId   String
+  userId      String   // salesperson
+  saleId      String?
+  percentage  Float
+  amount      Float
+  status      String   @default("pending") // pending, paid, cancelled
+  paidAt      DateTime?
+  period      String?  // e.g., "2026-07"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  user        User     @relation(fields: [userId], references: [id])
+
+  @@index([companyId])
+  @@index([userId])
+  @@index([period])
+}
+
+model CommissionRule {
+  id          String   @id @default(uuid())
+  companyId   String
+  name        String
+  productType String?
+  minAmount   Float?
+  maxAmount   Float?
+  percentage  Float
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+
+  @@index([companyId])
+}
+
+model Goal {
+  id          String   @id @default(uuid())
+  companyId   String
+  userId      String
+  periodId    String?
+  type        String   // sales_amount, sales_count, profit
+  target      Float
+  achieved    Float    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  user        User     @relation(fields: [userId], references: [id])
+  period      GoalPeriod? @relation(fields: [periodId], references: [id])
+
+  @@index([companyId])
+  @@index([userId])
+}
+
+model GoalPeriod {
+  id        String   @id @default(uuid())
+  companyId String
+  name      String   // e.g., "Julho 2026", "Q3 2026"
+  startDate DateTime
+  endDate   DateTime
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company   Company  @relation(fields: [companyId], references: [id])
+  goals     Goal[]
+
+  @@index([companyId])
+}
+
+model Ranking {
+  id        String   @id @default(uuid())
+  companyId String
+  period    String   // e.g., "2026-07"
+  userId    String
+  position  Int
+  score     Float
+  salesCount Int
+  totalAmount Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company   Company  @relation(fields: [companyId], references: [id])
+
+  @@index([companyId])
+  @@index([period])
+}
+
+// =============================================================================
+// REPORTS / NOTIFICATIONS / SYSTEM CONFIG
+// =============================================================================
+
+model Report {
+  id          String   @id @default(uuid())
+  companyId   String
+  name        String
+  type        String   // sales, financial, clients, commissions, products
+  format      String   // pdf, excel
+  filters     String?  // JSON
+  filePath    String?
+  generatedAt DateTime @default(now())
+  generatedBy String?
+  createdAt   DateTime @default(now())
+
+  company     Company  @relation(fields: [companyId], references: [id])
+
+  @@index([companyId])
+  @@index([type])
+}
+
+model ReportFilter {
+  id        String   @id @default(uuid())
+  reportId  String
+  key       String
+  value     String
+  createdAt DateTime @default(now())
+
+  @@index([reportId])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  companyId String
+  userId    String?
+  type      String   // warning, info, success, error
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+
+  company   Company  @relation(fields: [companyId], references: [id])
+  user      User?    @relation(fields: [userId], references: [id])
+
+  @@index([companyId])
+  @@index([userId])
+  @@index([isRead])
+}
+
+model NotificationPreference {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String   // dueDate, departure, birthday, commission, system
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
+}
+
+model SystemConfig {
+  id        String   @id @default(uuid())
+  companyId String
+  key       String
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company   Company  @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, key])
+}
+
+model Backup {
+  id        String   @id @default(uuid())
+  companyId String
+  type      String   // automatic, manual
+  filePath  String
+  fileSize  Int?
+  status    String   @default("completed") // pending, completed, failed
+  notes     String?
+  createdAt DateTime @default(now())
+
+  company   Company  @relation(fields: [companyId], references: [id])
+
+  @@index([companyId])
+  @@index([createdAt])
+}
+
+model Theme {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  isDark      Boolean  @default(false)
+  primaryColor String?
+  secondaryColor String?
+  accentColor String?
+  background  String?
+  surface     String?
+  text        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

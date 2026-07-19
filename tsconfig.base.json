@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "allowSyntheticDefaultImports": true,
+    "isolatedModules": true,
+    "baseUrl": ".",
+    "paths": {
+      "@stelatour/database": ["packages/database/src"],
+      "@stelatour/database/*": ["packages/database/src/*"],
+      "@stelatour/auth": ["packages/auth/src"],
+      "@stelatour/auth/*": ["packages/auth/src/*"],
+      "@stelatour/pdf": ["packages/pdf/src"],
+      "@stelatour/pdf/*": ["packages/pdf/src/*"],
+      "@stelatour/reports": ["packages/reports/src"],
+      "@stelatour/reports/*": ["packages/reports/src/*"],
+      "@stelatour/shared": ["packages/shared/src"],
+      "@stelatour/shared/*": ["packages/shared/src/*"],
+      "@stelatour/ui": ["packages/ui/src"],
+      "@stelatour/ui/*": ["packages/ui/src/*"]
+    }
+  },
+  "exclude": ["**/node_modules", "**/dist", "**/build", "**/coverage"]
+}
